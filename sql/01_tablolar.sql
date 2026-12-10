@@ -7,29 +7,42 @@ GO
 USE SuKanalizasyonDB;
 GO
 
--- Abone turleri tanim tablosu
+-- Abone turleri ve su/atik su tarife tanim tablosu
 CREATE TABLE AboneTurleri (
     TurID INT IDENTITY(1,1) PRIMARY KEY,
     TurAdi NVARCHAR(50) NOT NULL UNIQUE,
-    BirimFiyat DECIMAL(10,2) NOT NULL
+    BirimFiyat DECIMAL(10,2) NOT NULL,
+    AtikSuOrani DECIMAL(5,2) NOT NULL DEFAULT 0.50,
+    CONSTRAINT CHK_AboneTurleri_BirimFiyat CHECK (BirimFiyat > 0),
+    CONSTRAINT CHK_AboneTurleri_AtikSuOrani CHECK (AtikSuOrani >= 0 AND AtikSuOrani <= 1.00)
 );
 GO
 
--- Abone temel bilgileri
+-- Abone temel bilgileri (Bireysel ve Kurumsal destekli)
 CREATE TABLE Aboneler (
     AboneID INT IDENTITY(1,1) PRIMARY KEY,
-    Ad NVARCHAR(50) NOT NULL,
-    Soyad NVARCHAR(50) NOT NULL,
-    TCKN CHAR(11) NOT NULL UNIQUE,
+    AboneTipi NVARCHAR(20) NOT NULL DEFAULT N'Bireysel',
+    Ad NVARCHAR(50) NULL,
+    Soyad NVARCHAR(50) NULL,
+    Unvan NVARCHAR(150) NULL,
+    TCKN CHAR(11) NULL,
+    VergiNo CHAR(10) NULL,
     Telefon VARCHAR(15) NULL,
     Eposta NVARCHAR(100) NULL,
     Adres NVARCHAR(250) NOT NULL,
     Ilce NVARCHAR(50) NOT NULL,
     Mahalle NVARCHAR(50) NOT NULL,
     TurID INT NOT NULL,
-    KayitTarihi DATETIME DEFAULT GETDATE(),
-    Durum BIT DEFAULT 1,
-    CONSTRAINT FK_Aboneler_AboneTurleri FOREIGN KEY (TurID) REFERENCES AboneTurleri(TurID)
+    KayitTarihi DATETIME NOT NULL DEFAULT GETDATE(),
+    Durum BIT NOT NULL DEFAULT 1,
+    CONSTRAINT FK_Aboneler_AboneTurleri FOREIGN KEY (TurID) REFERENCES AboneTurleri(TurID),
+    CONSTRAINT CHK_Aboneler_Tip CHECK (AboneTipi IN (N'Bireysel', N'Kurumsal')),
+    CONSTRAINT CHK_Aboneler_TCKN CHECK (TCKN IS NULL OR (LEN(TCKN) = 11 AND TCKN NOT LIKE '%[^0-9]%')),
+    CONSTRAINT CHK_Aboneler_VergiNo CHECK (VergiNo IS NULL OR (LEN(VergiNo) = 10 AND VergiNo NOT LIKE '%[^0-9]%')),
+    CONSTRAINT CHK_Aboneler_Kimlik CHECK (
+        (AboneTipi = N'Bireysel' AND Ad IS NOT NULL AND Soyad IS NOT NULL AND TCKN IS NOT NULL) OR
+        (AboneTipi = N'Kurumsal' AND Unvan IS NOT NULL AND VergiNo IS NOT NULL)
+    )
 );
 GO
 
@@ -40,35 +53,51 @@ CREATE TABLE Sayaclar (
     AboneID INT NOT NULL,
     MontajTarihi DATE NOT NULL,
     SonOkumaTarihi DATE NULL,
-    AktifMi BIT DEFAULT 1,
-    CONSTRAINT FK_Sayaclar_Aboneler FOREIGN KEY (AboneID) REFERENCES Aboneler(AboneID)
+    SonEndeks DECIMAL(10,2) NOT NULL DEFAULT 0,
+    AktifMi BIT NOT NULL DEFAULT 1,
+    CONSTRAINT FK_Sayaclar_Aboneler FOREIGN KEY (AboneID) REFERENCES Aboneler(AboneID),
+    CONSTRAINT CHK_Sayaclar_Endeks CHECK (SonEndeks >= 0),
+    CONSTRAINT CHK_Sayaclar_Tarih CHECK (SonOkumaTarihi IS NULL OR SonOkumaTarihi >= MontajTarihi)
 );
 GO
 
--- Endeks ve faturalandirma
+-- Endeks, tuketim ve faturalandirma
 CREATE TABLE Faturalar (
     FaturaID INT IDENTITY(1,1) PRIMARY KEY,
     SayacID INT NOT NULL,
+    Donem CHAR(7) NOT NULL,
     IlkEndeks DECIMAL(10,2) NOT NULL,
     SonEndeks DECIMAL(10,2) NOT NULL,
-    TuketimM3 AS (SonEndeks - IlkEndeks),
+    TuketimM3 AS (SonEndeks - IlkEndeks) PERSISTED,
+    BirimFiyat DECIMAL(10,2) NOT NULL,
+    SuTutari AS (CAST((SonEndeks - IlkEndeks) * BirimFiyat AS DECIMAL(10,2))) PERSISTED,
+    AtikSuTutari DECIMAL(10,2) NOT NULL DEFAULT 0,
     ToplamTutar DECIMAL(10,2) NOT NULL,
-    FaturaTarihi DATE DEFAULT CAST(GETDATE() AS DATE),
+    FaturaTarihi DATE NOT NULL DEFAULT CAST(GETDATE() AS DATE),
     SonOdemeTarihi DATE NOT NULL,
-    OdendiMi BIT DEFAULT 0,
+    OdendiMi BIT NOT NULL DEFAULT 0,
     OdemeTarihi DATETIME NULL,
     CONSTRAINT FK_Faturalar_Sayaclar FOREIGN KEY (SayacID) REFERENCES Sayaclar(SayacID),
-    CONSTRAINT CHK_EndeksKontrol CHECK (SonEndeks >= IlkEndeks)
+    CONSTRAINT UQ_Faturalar_SayacDonem UNIQUE (SayacID, Donem),
+    CONSTRAINT CHK_Faturalar_Donem CHECK (Donem LIKE '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+    CONSTRAINT CHK_Faturalar_Endeks CHECK (IlkEndeks >= 0 AND SonEndeks >= IlkEndeks),
+    CONSTRAINT CHK_Faturalar_Tutar CHECK (BirimFiyat > 0 AND AtikSuTutari >= 0 AND ToplamTutar >= 0),
+    CONSTRAINT CHK_Faturalar_SonOdeme CHECK (SonOdemeTarihi >= FaturaTarihi),
+    CONSTRAINT CHK_Faturalar_Odeme CHECK (
+        (OdendiMi = 0 AND OdemeTarihi IS NULL) OR
+        (OdendiMi = 1 AND OdemeTarihi IS NOT NULL)
+    )
 );
 GO
 
 -- Ariza ve saha ekipleri
 CREATE TABLE Ekipler (
     EkipID INT IDENTITY(1,1) PRIMARY KEY,
-    EkipAdi NVARCHAR(50) NOT NULL,
+    EkipAdi NVARCHAR(50) NOT NULL UNIQUE,
     SorumluKisi NVARCHAR(100) NOT NULL,
     IletisimTel VARCHAR(15) NOT NULL,
-    Bolge NVARCHAR(50) NOT NULL
+    Bolge NVARCHAR(50) NOT NULL,
+    AktifMi BIT NOT NULL DEFAULT 1
 );
 GO
 
@@ -77,14 +106,53 @@ CREATE TABLE Arizalar (
     ArizaID INT IDENTITY(1,1) PRIMARY KEY,
     AboneID INT NULL,
     ArizaTuru NVARCHAR(100) NOT NULL,
+    Oncelik NVARCHAR(20) NOT NULL DEFAULT N'Normal',
     Aciklama NVARCHAR(500) NULL,
+    Ilce NVARCHAR(50) NOT NULL,
     Adres NVARCHAR(250) NOT NULL,
-    BildirimTarihi DATETIME DEFAULT GETDATE(),
-    Durum NVARCHAR(20) DEFAULT N'Açık',
+    BildirimTarihi DATETIME NOT NULL DEFAULT GETDATE(),
+    Durum NVARCHAR(20) NOT NULL DEFAULT N'Açık',
     AtananEkipID INT NULL,
     CozumTarihi DATETIME NULL,
     CONSTRAINT FK_Arizalar_Aboneler FOREIGN KEY (AboneID) REFERENCES Aboneler(AboneID),
     CONSTRAINT FK_Arizalar_Ekipler FOREIGN KEY (AtananEkipID) REFERENCES Ekipler(EkipID),
-    CONSTRAINT CHK_Durum CHECK (Durum IN (N'Açık', N'İnceleniyor', N'Çözüldü', N'İptal'))
+    CONSTRAINT CHK_Arizalar_Oncelik CHECK (Oncelik IN (N'Düşük', N'Normal', N'Yüksek', N'Acil')),
+    CONSTRAINT CHK_Arizalar_Durum CHECK (Durum IN (N'Açık', N'İnceleniyor', N'Çözüldü', N'İptal')),
+    CONSTRAINT CHK_Arizalar_Cozum CHECK (
+        (Durum = N'Çözüldü' AND CozumTarihi IS NOT NULL AND CozumTarihi >= BildirimTarihi) OR
+        (Durum <> N'Çözüldü' AND CozumTarihi IS NULL)
+    )
 );
+GO
+
+-- Benzersiz (Filtered) ve Performans Indeksleri
+CREATE UNIQUE NONCLUSTERED INDEX UX_Aboneler_TCKN
+    ON Aboneler(TCKN) WHERE TCKN IS NOT NULL;
+
+CREATE UNIQUE NONCLUSTERED INDEX UX_Aboneler_VergiNo
+    ON Aboneler(VergiNo) WHERE VergiNo IS NOT NULL;
+
+CREATE NONCLUSTERED INDEX IX_Aboneler_TurID
+    ON Aboneler(TurID);
+
+CREATE NONCLUSTERED INDEX IX_Aboneler_Ilce_Mahalle
+    ON Aboneler(Ilce, Mahalle);
+
+CREATE NONCLUSTERED INDEX IX_Sayaclar_AboneID
+    ON Sayaclar(AboneID);
+
+CREATE NONCLUSTERED INDEX IX_Faturalar_SayacID_OdendiMi
+    ON Faturalar(SayacID, OdendiMi);
+
+CREATE NONCLUSTERED INDEX IX_Faturalar_Odenmemis_SonOdeme
+    ON Faturalar(SonOdemeTarihi) WHERE OdendiMi = 0;
+
+CREATE NONCLUSTERED INDEX IX_Arizalar_Durum_Oncelik
+    ON Arizalar(Durum, Oncelik);
+
+CREATE NONCLUSTERED INDEX IX_Arizalar_AtananEkipID
+    ON Arizalar(AtananEkipID) WHERE AtananEkipID IS NOT NULL;
+
+CREATE NONCLUSTERED INDEX IX_Arizalar_AboneID
+    ON Arizalar(AboneID) WHERE AboneID IS NOT NULL;
 GO
