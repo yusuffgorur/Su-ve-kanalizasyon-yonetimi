@@ -1,6 +1,10 @@
 USE SuKanalizasyonDB;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- 1. Abone bazli fatura ve tuketim ozeti
 CREATE OR ALTER VIEW vw_AboneFaturaOzeti
 AS

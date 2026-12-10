@@ -1,6 +1,10 @@
 USE SuKanalizasyonDB;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- 1. Yeni fatura eklendiginde sayacin son okuma tarihini ve son endeksini otomatik guncelle
 CREATE OR ALTER TRIGGER trg_Faturalar_SayacGuncelle
 ON Faturalar

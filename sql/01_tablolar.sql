@@ -1,3 +1,7 @@
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 IF DB_ID(N'SuKanalizasyonDB') IS NULL
 BEGIN
     CREATE DATABASE SuKanalizasyonDB;
@@ -5,6 +9,10 @@ END
 GO
 
 USE SuKanalizasyonDB;
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 GO
 
 -- Abone turleri ve su/atik su tarife tanim tablosu

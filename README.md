@@ -60,13 +60,15 @@ erDiagram
 
 ### `sqlcmd` ile (Komut Satırı)
 
+*(Varsayılan örnek için `-S localhost`, SQL Server Express için `-S ".\SQLEXPRESS"` kullanın. `-f 65001` UTF-8 Türkçe karakterler, `-C` ise ODBC Driver 18 sertifika doğrulaması içindir.)*
+
 ```powershell
-sqlcmd -S localhost -E -i sql/01_tablolar.sql
-sqlcmd -S localhost -E -i sql/02_veriler.sql
-sqlcmd -S localhost -E -i sql/03_views.sql
-sqlcmd -S localhost -E -i sql/04_stored_procedures.sql
-sqlcmd -S localhost -E -i sql/05_triggers.sql
-sqlcmd -S localhost -E -i sql/06_ornek_sorgular.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/01_tablolar.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/02_veriler.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/03_views.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/04_stored_procedures.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/05_triggers.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/06_ornek_sorgular.sql
 ```
 
 ---

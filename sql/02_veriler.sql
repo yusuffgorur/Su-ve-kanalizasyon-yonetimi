@@ -1,6 +1,10 @@
 USE SuKanalizasyonDB;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- Abone Turleri
 INSERT INTO AboneTurleri (TurAdi, BirimFiyat, AtikSuOrani) VALUES
 (N'Mesken', 18.50, 0.50),

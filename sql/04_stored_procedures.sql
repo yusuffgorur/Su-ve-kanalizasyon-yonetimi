@@ -1,6 +1,10 @@
 USE SuKanalizasyonDB;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- 1. Sayac endeksinden otomatik fatura olusturma proseduru
 CREATE OR ALTER PROCEDURE sp_FaturaOlustur
     @SayacID INT,
