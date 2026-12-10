@@ -26,6 +26,22 @@ CREATE TABLE AboneTurleri (
 );
 GO
 
+-- Tarife degisiklik gecmisi (Audit / Log tablosu)
+CREATE TABLE TarifeGecmisi (
+    LogID INT IDENTITY(1,1) PRIMARY KEY,
+    TurID INT NOT NULL,
+    EskiBirimFiyat DECIMAL(10,2) NOT NULL,
+    YeniBirimFiyat DECIMAL(10,2) NOT NULL,
+    EskiAtikSuOrani DECIMAL(5,2) NOT NULL,
+    YeniAtikSuOrani DECIMAL(5,2) NOT NULL,
+    DegistirenKullanici NVARCHAR(128) NOT NULL DEFAULT SYSTEM_USER,
+    DegisiklikTarihi DATETIME NOT NULL DEFAULT GETDATE(),
+    Aciklama NVARCHAR(250) NULL,
+    CONSTRAINT FK_TarifeGecmisi_AboneTurleri FOREIGN KEY (TurID) REFERENCES AboneTurleri(TurID),
+    CONSTRAINT CHK_TarifeGecmisi_Fiyat CHECK (EskiBirimFiyat > 0 AND YeniBirimFiyat > 0)
+);
+GO
+
 -- Abone temel bilgileri (Bireysel ve Kurumsal destekli)
 CREATE TABLE Aboneler (
     AboneID INT IDENTITY(1,1) PRIMARY KEY,
@@ -252,4 +268,7 @@ CREATE NONCLUSTERED INDEX IX_BakimPlanlari_Durum_PlanlananTarih
 
 CREATE NONCLUSTERED INDEX IX_BakimPlanlari_EkipID
     ON BakimPlanlari(EkipID);
+
+CREATE NONCLUSTERED INDEX IX_TarifeGecmisi_TurID_Tarih
+    ON TarifeGecmisi(TurID, DegisiklikTarihi DESC);
 GO
