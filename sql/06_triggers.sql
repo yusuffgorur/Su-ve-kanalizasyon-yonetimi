@@ -92,3 +92,40 @@ BEGIN
     END
 END;
 GO
+
+-- 4. AUDIT TRIGGER: AboneTurleri birim fiyat veya atik su orani degistiginde TarifeGecmisi tablosuna otomatik log yaz
+CREATE OR ALTER TRIGGER trg_AboneTurleri_TarifeLog
+ON AboneTurleri
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM inserted)
+        RETURN;
+
+    INSERT INTO TarifeGecmisi (
+        TurID,
+        EskiBirimFiyat,
+        YeniBirimFiyat,
+        EskiAtikSuOrani,
+        YeniAtikSuOrani,
+        DegistirenKullanici,
+        DegisiklikTarihi,
+        Aciklama
+    )
+    SELECT
+        i.TurID,
+        d.BirimFiyat,
+        i.BirimFiyat,
+        d.AtikSuOrani,
+        i.AtikSuOrani,
+        SYSTEM_USER,
+        GETDATE(),
+        CONCAT(i.TurAdi, N' tarifesi güncellendi.')
+    FROM inserted i
+    INNER JOIN deleted d ON i.TurID = d.TurID
+    WHERE i.BirimFiyat <> d.BirimFiyat
+       OR i.AtikSuOrani <> d.AtikSuOrani;
+END;
+GO

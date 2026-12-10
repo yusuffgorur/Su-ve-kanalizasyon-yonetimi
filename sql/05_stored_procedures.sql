@@ -71,7 +71,6 @@ BEGIN
 
         SET @YeniFaturaID = SCOPE_IDENTITY();
 
-        -- Trigger kurulu degilse bile sayacin son okuma bilgilerini guncel tut
         UPDATE Sayaclar
         SET
             SonOkumaTarihi = CASE
@@ -100,7 +99,7 @@ BEGIN
 END;
 GO
 
--- 2. Fatura tahsilat / odeme alma proseduru (otomatik gecikme zammi destekli)
+-- 2. Fatura tahsilat / odeme alma proseduru (fn_GecikmeZammiHesapla entegrasyonlu)
 CREATE OR ALTER PROCEDURE sp_FaturaOdemeAl
     @FaturaID INT,
     @OdemeKanali NVARCHAR(30),
@@ -143,10 +142,14 @@ BEGIN
         THROW 50012, N'Faturanın ödenmemiş bakiyesi bulunmamaktadır.', 1;
 
     IF CAST(@OdemeZamani AS DATE) > @SonOdemeTarihi
-    BEGIN
         SET @GecikmeGunu = DATEDIFF(DAY, @SonOdemeTarihi, CAST(@OdemeZamani AS DATE));
-        SET @GecikmeZammi = ROUND(@KalanTutar * @GunlukGecikmeOrani * @GecikmeGunu, 2);
-    END
+
+    SET @GecikmeZammi = dbo.fn_GecikmeZammiHesapla(
+        @KalanTutar,
+        @SonOdemeTarihi,
+        CAST(@OdemeZamani AS DATE),
+        @GunlukGecikmeOrani
+    );
 
     BEGIN TRY
         BEGIN TRAN;

@@ -38,7 +38,7 @@ INNER JOIN Aboneler a ON s.AboneID = a.AboneID
 INNER JOIN AboneTurleri at ON a.TurID = at.TurID;
 GO
 
--- 2. Odenmemis ve gecikmis faturalar
+-- 2. Odenmemis ve gecikmis faturalar (guncel gecikme zammi dahil)
 CREATE OR ALTER VIEW vw_OdenmemisGecikmisFaturalar
 AS
 SELECT
@@ -54,13 +54,15 @@ SELECT
     a.Ilce,
     s.SeriNo AS SayacSeriNo,
     f.TuketimM3,
-    f.ToplamTutar,
-    f.SonOdemeTarihi,
+    f.ToplamTutar AS AnaparaTutar,
     CASE
         WHEN CAST(GETDATE() AS DATE) > f.SonOdemeTarihi
             THEN DATEDIFF(DAY, f.SonOdemeTarihi, CAST(GETDATE() AS DATE))
         ELSE 0
     END AS GecikmeGunu,
+    dbo.fn_GecikmeZammiHesapla(f.ToplamTutar, f.SonOdemeTarihi, CAST(GETDATE() AS DATE), 0.0010) AS GecikmeZammi,
+    f.ToplamTutar + dbo.fn_GecikmeZammiHesapla(f.ToplamTutar, f.SonOdemeTarihi, CAST(GETDATE() AS DATE), 0.0010) AS OdenecekToplam,
+    f.SonOdemeTarihi,
     CASE
         WHEN CAST(GETDATE() AS DATE) > f.SonOdemeTarihi THEN N'Gecikmiş'
         ELSE N'Vadesi Gelmedi'
@@ -140,7 +142,7 @@ SELECT
     ISNULL(arOzet.ToplamAriza, 0) AS ToplamAtananAriza,
     ISNULL(arOzet.CozulenAriza, 0) AS CozulenAriza,
     ISNULL(arOzet.AktifAriza, 0) AS AktifAriza,
-    arOzet.OrtalamaCozumDakika,
+    CAST(arOzet.OrtalamaCozumDakika AS DECIMAL(10,2)) AS OrtalamaCozumDakika,
     ISNULL(mOzet.MudahaleSayisi, 0) AS ToplamMudahale,
     ISNULL(mOzet.ToplamMaliyet, 0.00) AS ToplamMudahaleMaliyeti,
     ISNULL(bOzet.TamamlananBakim, 0) AS TamamlananBakimSayisi,
