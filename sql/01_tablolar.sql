@@ -1,4 +1,7 @@
-CREATE DATABASE SuKanalizasyonDB;
+IF DB_ID(N'SuKanalizasyonDB') IS NULL
+BEGIN
+    CREATE DATABASE SuKanalizasyonDB;
+END
 GO
 
 USE SuKanalizasyonDB;
@@ -77,11 +80,11 @@ CREATE TABLE Arizalar (
     Aciklama NVARCHAR(500) NULL,
     Adres NVARCHAR(250) NOT NULL,
     BildirimTarihi DATETIME DEFAULT GETDATE(),
-    Durum NVARCHAR(20) DEFAULT 'Açık',
+    Durum NVARCHAR(20) DEFAULT N'Açık',
     AtananEkipID INT NULL,
     CozumTarihi DATETIME NULL,
     CONSTRAINT FK_Arizalar_Aboneler FOREIGN KEY (AboneID) REFERENCES Aboneler(AboneID),
     CONSTRAINT FK_Arizalar_Ekipler FOREIGN KEY (AtananEkipID) REFERENCES Ekipler(EkipID),
-    CONSTRAINT CHK_Durum CHECK (Durum IN ('Açık', 'İnceleniyor', 'Çözüldü', 'İptal'))
+    CONSTRAINT CHK_Durum CHECK (Durum IN (N'Açık', N'İnceleniyor', N'Çözüldü', N'İptal'))
 );
 GO
