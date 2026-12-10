@@ -90,6 +90,21 @@ CREATE TABLE Faturalar (
 );
 GO
 
+-- Fatura tahsilat ve odeme hareketleri
+CREATE TABLE Odemeler (
+    OdemeID INT IDENTITY(1,1) PRIMARY KEY,
+    FaturaID INT NOT NULL,
+    OdemeTutari DECIMAL(10,2) NOT NULL,
+    GecikmeZammi DECIMAL(10,2) NOT NULL DEFAULT 0,
+    OdemeKanali NVARCHAR(30) NOT NULL,
+    MakbuzNo VARCHAR(40) NOT NULL UNIQUE,
+    OdemeTarihi DATETIME NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT FK_Odemeler_Faturalar FOREIGN KEY (FaturaID) REFERENCES Faturalar(FaturaID),
+    CONSTRAINT CHK_Odemeler_Tutar CHECK (OdemeTutari > 0 AND GecikmeZammi >= 0),
+    CONSTRAINT CHK_Odemeler_Kanal CHECK (OdemeKanali IN (N'Vezne', N'Mobil Uygulama', N'İnternet Bankacılığı', N'Otomatik Ödeme', N'e-Devlet'))
+);
+GO
+
 -- Ariza ve saha ekipleri
 CREATE TABLE Ekipler (
     EkipID INT IDENTITY(1,1) PRIMARY KEY,
@@ -101,11 +116,24 @@ CREATE TABLE Ekipler (
 );
 GO
 
+-- Normalize ariza turleri ve SLA hedef sureleri
+CREATE TABLE ArizaTurleri (
+    ArizaTurID INT IDENTITY(1,1) PRIMARY KEY,
+    TurAdi NVARCHAR(100) NOT NULL UNIQUE,
+    Kategori NVARCHAR(30) NOT NULL,
+    VarsayilanOncelik NVARCHAR(20) NOT NULL DEFAULT N'Normal',
+    HedefCozumSaat INT NOT NULL DEFAULT 24,
+    CONSTRAINT CHK_ArizaTurleri_Kategori CHECK (Kategori IN (N'İçme Suyu', N'Kanalizasyon', N'Sayaç', N'Yağmur Suyu')),
+    CONSTRAINT CHK_ArizaTurleri_Oncelik CHECK (VarsayilanOncelik IN (N'Düşük', N'Normal', N'Yüksek', N'Acil')),
+    CONSTRAINT CHK_ArizaTurleri_HedefSaat CHECK (HedefCozumSaat > 0)
+);
+GO
+
 -- Ariza kayitlari ve takibi
 CREATE TABLE Arizalar (
     ArizaID INT IDENTITY(1,1) PRIMARY KEY,
     AboneID INT NULL,
-    ArizaTuru NVARCHAR(100) NOT NULL,
+    ArizaTurID INT NOT NULL,
     Oncelik NVARCHAR(20) NOT NULL DEFAULT N'Normal',
     Aciklama NVARCHAR(500) NULL,
     Ilce NVARCHAR(50) NOT NULL,
@@ -115,12 +143,52 @@ CREATE TABLE Arizalar (
     AtananEkipID INT NULL,
     CozumTarihi DATETIME NULL,
     CONSTRAINT FK_Arizalar_Aboneler FOREIGN KEY (AboneID) REFERENCES Aboneler(AboneID),
+    CONSTRAINT FK_Arizalar_ArizaTurleri FOREIGN KEY (ArizaTurID) REFERENCES ArizaTurleri(ArizaTurID),
     CONSTRAINT FK_Arizalar_Ekipler FOREIGN KEY (AtananEkipID) REFERENCES Ekipler(EkipID),
     CONSTRAINT CHK_Arizalar_Oncelik CHECK (Oncelik IN (N'Düşük', N'Normal', N'Yüksek', N'Acil')),
     CONSTRAINT CHK_Arizalar_Durum CHECK (Durum IN (N'Açık', N'İnceleniyor', N'Çözüldü', N'İptal')),
     CONSTRAINT CHK_Arizalar_Cozum CHECK (
         (Durum = N'Çözüldü' AND CozumTarihi IS NOT NULL AND CozumTarihi >= BildirimTarihi) OR
         (Durum <> N'Çözüldü' AND CozumTarihi IS NULL)
+    )
+);
+GO
+
+-- Saha ariza mudahale ve malzeme kayitlari
+CREATE TABLE ArizaMudahaleleri (
+    MudahaleID INT IDENTITY(1,1) PRIMARY KEY,
+    ArizaID INT NOT NULL,
+    EkipID INT NOT NULL,
+    BaslangicTarihi DATETIME NOT NULL DEFAULT GETDATE(),
+    BitisTarihi DATETIME NULL,
+    YapilanIslem NVARCHAR(500) NOT NULL,
+    KullanilanMalzeme NVARCHAR(300) NULL,
+    Maliyet DECIMAL(10,2) NOT NULL DEFAULT 0,
+    CONSTRAINT FK_ArizaMudahaleleri_Arizalar FOREIGN KEY (ArizaID) REFERENCES Arizalar(ArizaID),
+    CONSTRAINT FK_ArizaMudahaleleri_Ekipler FOREIGN KEY (EkipID) REFERENCES Ekipler(EkipID),
+    CONSTRAINT CHK_ArizaMudahaleleri_Tarih CHECK (BitisTarihi IS NULL OR BitisTarihi >= BaslangicTarihi),
+    CONSTRAINT CHK_ArizaMudahaleleri_Maliyet CHECK (Maliyet >= 0)
+);
+GO
+
+-- Periyodik altyapi ve kanalizasyon bakim planlari
+CREATE TABLE BakimPlanlari (
+    BakimID INT IDENTITY(1,1) PRIMARY KEY,
+    Baslik NVARCHAR(120) NOT NULL,
+    HatTuru NVARCHAR(30) NOT NULL,
+    Ilce NVARCHAR(50) NOT NULL,
+    Mahalle NVARCHAR(50) NULL,
+    EkipID INT NOT NULL,
+    PlanlananTarih DATE NOT NULL,
+    TamamlanmaTarihi DATE NULL,
+    Durum NVARCHAR(20) NOT NULL DEFAULT N'Planlandı',
+    Notlar NVARCHAR(500) NULL,
+    CONSTRAINT FK_BakimPlanlari_Ekipler FOREIGN KEY (EkipID) REFERENCES Ekipler(EkipID),
+    CONSTRAINT CHK_BakimPlanlari_HatTuru CHECK (HatTuru IN (N'İçme Suyu Hattı', N'Kanalizasyon Hattı', N'Yağmur Suyu Hattı', N'Terfi Merkezi')),
+    CONSTRAINT CHK_BakimPlanlari_Durum CHECK (Durum IN (N'Planlandı', N'Devam Ediyor', N'Tamamlandı', N'Ertelendi')),
+    CONSTRAINT CHK_BakimPlanlari_Tamamlanma CHECK (
+        (Durum = N'Tamamlandı' AND TamamlanmaTarihi IS NOT NULL) OR
+        (Durum <> N'Tamamlandı' AND TamamlanmaTarihi IS NULL)
     )
 );
 GO
@@ -147,6 +215,15 @@ CREATE NONCLUSTERED INDEX IX_Faturalar_SayacID_OdendiMi
 CREATE NONCLUSTERED INDEX IX_Faturalar_Odenmemis_SonOdeme
     ON Faturalar(SonOdemeTarihi) WHERE OdendiMi = 0;
 
+CREATE NONCLUSTERED INDEX IX_Odemeler_FaturaID
+    ON Odemeler(FaturaID);
+
+CREATE NONCLUSTERED INDEX IX_Odemeler_OdemeTarihi
+    ON Odemeler(OdemeTarihi);
+
+CREATE NONCLUSTERED INDEX IX_Arizalar_ArizaTurID
+    ON Arizalar(ArizaTurID);
+
 CREATE NONCLUSTERED INDEX IX_Arizalar_Durum_Oncelik
     ON Arizalar(Durum, Oncelik);
 
@@ -155,4 +232,16 @@ CREATE NONCLUSTERED INDEX IX_Arizalar_AtananEkipID
 
 CREATE NONCLUSTERED INDEX IX_Arizalar_AboneID
     ON Arizalar(AboneID) WHERE AboneID IS NOT NULL;
+
+CREATE NONCLUSTERED INDEX IX_ArizaMudahaleleri_ArizaID
+    ON ArizaMudahaleleri(ArizaID);
+
+CREATE NONCLUSTERED INDEX IX_ArizaMudahaleleri_EkipID
+    ON ArizaMudahaleleri(EkipID);
+
+CREATE NONCLUSTERED INDEX IX_BakimPlanlari_Durum_PlanlananTarih
+    ON BakimPlanlari(Durum, PlanlananTarih);
+
+CREATE NONCLUSTERED INDEX IX_BakimPlanlari_EkipID
+    ON BakimPlanlari(EkipID);
 GO
