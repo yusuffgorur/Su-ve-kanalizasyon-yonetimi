@@ -180,9 +180,9 @@ EXEC sp_FaturaOlustur
     @SonEndeks = 255.00,
     @VadeGun = 20;
 
--- Ornek 2: Odenmemis bir faturanin tahsilatini al
+-- Ornek 2: Odenmemis bir faturanin tahsilatini al (7 numarali fatura: 2026-11 donemi)
 EXEC sp_FaturaOdemeAl
-    @FaturaID = 23,
+    @FaturaID = 7,
     @OdemeKanali = N'Mobil Uygulama',
     @MakbuzNo = 'MKB-20261215-0099';
 
