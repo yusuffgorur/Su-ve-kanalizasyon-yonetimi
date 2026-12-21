@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Su ve Kanalizasyon Yönetimi — Yönetim Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 3C16 3 6 14.2 6 20.5C6 26.02 10.48 30 16 30C21.52 30 26 26.02 26 20.5C26 14.2 16 3 16 3Z" fill="url(#dropGrad)"/>
+            <path d="M11.5 21.2C11.5 23.6 13.4 25.5 15.8 25.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+            <defs>
+              <linearGradient id="dropGrad" x1="6" y1="3" x2="26" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38bdf8"/>
+                <stop offset="1" stop-color="#0284c7"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SUKANAL</div>
+          <div class="brand-sub">Su &amp; Kanalizasyon VYS</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" id="navMenu">
+        <button class="nav-item active" data-tab="dashboard">
+          <span class="nav-dot"></span> Genel Bakış
+        </button>
+        <button class="nav-item" data-tab="aboneler">
+          <span class="nav-dot"></span> Aboneler &amp; Sayaçlar
+        </button>
+        <button class="nav-item" data-tab="faturalar">
+          <span class="nav-dot"></span> Faturalar &amp; Tahsilat
+        </button>
+        <button class="nav-item" data-tab="arizalar">
+          <span class="nav-dot"></span> Arıza &amp; SLA Takibi
+        </button>
+        <button class="nav-item" data-tab="bakim">
+          <span class="nav-dot"></span> Altyapı &amp; Bakım
+        </button>
+        <button class="nav-item" data-tab="ekipler">
+          <span class="nav-dot"></span> Ekipler &amp; Performans
+        </button>
+        <button class="nav-item" data-tab="tarifeler">
+          <span class="nav-dot"></span> Tarifeler &amp; Denetim
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-badge" id="dbStatusBadge">
+          <span class="status-led"></span>
+          <div>
+            <div class="db-badge-title" id="dbStatusTitle">SQL Server</div>
+            <div class="db-badge-sub" id="dbStatusText">Bağlanıyor...</div>
+          </div>
+        </div>
+        <a class="swagger-link" id="sidebarDocLink" href="/docs" target="_blank" rel="noopener">API Dokümantasyonu (/docs) ↗</a>
+        <button class="reset-demo-btn hidden" id="resetDemoBtn" onclick="resetDemoData()">↺ Demo Verisini Sıfırla</button>
+      </div>
+    </aside>
+
+    <!-- MAIN AREA -->
+    <main class="main-content">
+      <div class="mode-banner hidden" id="demoBanner">
+        <div>
+          <strong>GitHub Pages Etkileşimli Demo Modu:</strong> Bu önizleme <code>sql/02_veriler.sql</code> veri setiyle tarayıcıda çalışır; tüm formlar, prosedür ve trigger mantıkları (fatura kesme, gecikme zamlı tahsilat, otomatik ekip atama, tarife audit log) interaktif olarak denenebilir. Canlı SQL Server bağlantısı için <code>baslat.bat</code> veya <code>python web/app.py</code> çalıştırın.
+        </div>
+      </div>
+
+      <header class="topbar">
+        <div>
+          <h1 class="page-title" id="pageTitle">Genel Bakış</h1>
+          <p class="page-subtitle" id="pageSubtitle">Kayseri su tüketimi, tahsilat ve altyapı arıza özet göstergeleri</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="refreshBtn" title="Verileri Yenile">↻ Yenile</button>
+          <button class="btn btn-primary" id="quickActionBtn">+ Fatura Kes</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: DASHBOARD -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">İlçe Bazlı Su Tüketimi ve Tahsilat</h2>
+                <p class="card-desc">Kaynak: <code>vw_IlceBazliTuketimVeTahsilat</code></p>
+              </div>
+            </div>
+            <div id="ilceChart" class="chart-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Ödeme Kanalları Dağılımı</h2>
+                <p class="card-desc">Kaynak: <code>Odemeler</code> tahsilat kırılımı</p>
+              </div>
+            </div>
+            <div id="kanalChart" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Aktif Arızalar &amp; SLA Durumu</h2>
+                <p class="card-desc">Kaynak: <code>vw_AktifArizalar</code></p>
+              </div>
+              <button class="btn btn-sm btn-ghost" onclick="switchTab('arizalar')">Tümünü Gör →</button>
+            </div>
+            <div class="table-wrap" id="dashArizalar"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Gecikmiş Alacaklar</h2>
+                <p class="card-desc">Kaynak: <code>vw_OdenmemisGecikmisFaturalar</code></p>
+              </div>
+              <button class="btn btn-sm btn-ghost" onclick="switchTab('faturalar')">Tümünü Gör →</button>
+            </div>
+            <div class="table-wrap" id="dashGecikmis"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ABONELER -->
+      <section class="tab-panel" id="tab-aboneler">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="aboneSearch" class="input" placeholder="Ad, unvan, TCKN/VKN veya mahalle ara..." />
+              <select id="aboneIlceFilter" class="select">
+                <option value="">Tüm İlçeler</option>
+                <option value="Melikgazi">Melikgazi</option>
+                <option value="Kocasinan">Kocasinan</option>
+                <option value="Talas">Talas</option>
+                <option value="İncesu">İncesu</option>
+                <option value="Hacılar">Hacılar</option>
+                <option value="Develi">Develi</option>
+              </select>
+              <select id="aboneTipFilter" class="select">
+                <option value="">Tüm Tipler</option>
+                <option value="Bireysel">Bireysel</option>
+                <option value="Kurumsal">Kurumsal</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="openAboneModal()">+ Yeni Abone &amp; Sayaç</button>
+          </div>
+          <div class="table-wrap" id="abonelerTable"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FATURALAR & TAHSILAT -->
+      <section class="tab-panel" id="tab-faturalar">
+        <div class="subtab-bar">
+          <button class="subtab active" id="subtab-faturalar-btn" onclick="switchFaturaSubtab('faturalar')">Faturalar</button>
+          <button class="subtab" id="subtab-odemeler-btn" onclick="switchFaturaSubtab('odemeler')">Tahsilat Makbuzları</button>
+        </div>
+
+        <div class="card" id="faturaListCard">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <select id="faturaDonemFilter" class="select">
+                <option value="">Tüm Dönemler</option>
+                <option value="2027-01">2027-01</option>
+                <option value="2026-12">2026-12</option>
+                <option value="2026-11">2026-11</option>
+                <option value="2026-10">2026-10</option>
+                <option value="2026-09">2026-09</option>
+              </select>
+              <select id="faturaDurumFilter" class="select">
+                <option value="">Tüm Durumlar</option>
+                <option value="gecikmis">Gecikmiş</option>
+                <option value="odenmemis">Ödenmemiş</option>
+                <option value="odendi">Ödendi</option>
+              </select>
+              <select id="faturaIlceFilter" class="select">
+                <option value="">Tüm İlçeler</option>
+                <option value="Melikgazi">Melikgazi</option>
+                <option value="Kocasinan">Kocasinan</option>
+                <option value="Talas">Talas</option>
+                <option value="İncesu">İncesu</option>
+                <option value="Hacılar">Hacılar</option>
+                <option value="Develi">Develi</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="openFaturaModal()">+ Endeks Gir &amp; Fatura Kes</button>
+          </div>
+          <div class="table-wrap" id="faturalarTable"></div>
+        </div>
+
+        <div class="card hidden" id="odemeListCard">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Tahsilat Hareketleri ve Makbuzlar</h2>
+              <p class="card-desc">Kaynak: <code>Odemeler</code> tablosu (zamanında ve gecikme zamlı ödemeler)</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="odemelerTable"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ARIZALAR -->
+      <section class="tab-panel" id="tab-arizalar">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <select id="arizaDurumFilter" class="select">
+                <option value="">Tüm Durumlar</option>
+                <option value="Açık">Açık</option>
+                <option value="İnceleniyor">İnceleniyor</option>
+                <option value="Çözüldü">Çözüldü</option>
+                <option value="İptal">İptal</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="openArizaModal()">+ Yeni Arıza Bildir</button>
+          </div>
+          <div class="table-wrap" id="arizalarTable"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: BAKIM -->
+      <section class="tab-panel" id="tab-bakim">
+        <div class="card">
+          <div class="toolbar">
+            <div>
+              <h2 class="card-title">Periyodik Kanalizasyon ve Şebeke Bakım Planları</h2>
+              <p class="card-desc">İçme suyu, kanalizasyon, yağmur suyu hatları ve terfi merkezleri</p>
+            </div>
+            <button class="btn btn-primary" onclick="openBakimModal()">+ Yeni Bakım Planı</button>
+          </div>
+          <div class="table-wrap" id="bakimTable"></div>
+        </div>
+      </section>
+
+      <!-- TAB 6: EKIPLER -->
+      <section class="tab-panel" id="tab-ekipler">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Saha Ekipleri Performans Özeti</h2>
+              <p class="card-desc">Kaynak: <code>vw_EkipPerformansOzeti</code></p>
+            </div>
+          </div>
+          <div class="table-wrap" id="ekiplerTable"></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: TARIFELER & AUDIT LOG -->
+      <section class="tab-panel" id="tab-tarifeler">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Aktif Su &amp; Atık Su Tarifeleri</h2>
+              <p class="card-desc">Yapılan her değişiklik <code>trg_AboneTurleri_TarifeLog</code> trigger'ı ile aşağıda otomatik loglanır.</p>
+            </div>
+          </div>
+          <div class="tariff-grid" id="tarifelerGrid"></div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Tarife Değişiklik Geçmişi (Audit Log)</h2>
+              <p class="card-desc">Kaynak: <code>TarifeGecmisi</code> — silme ve değiştirme korumalı denetim tablosu</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="tarifeGecmisiTable"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- GENERIC MODAL -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalTitle">İşlem</h3>
+        <button class="modal-close" onclick="closeModal()" aria-label="Kapat">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="demo-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

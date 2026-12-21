@@ -1,6 +1,13 @@
-# Su ve Kanalizasyon Yönetimi Sistemi (SQL Server / T-SQL)
+# Su ve Kanalizasyon Yönetimi Sistemi (SQL Server / T-SQL + Web Paneli)
 
-Su tüketimi, bireysel/kurumsal abone yönetimi, atık su tarifeli faturalandırma, tahsilat takibi, şebeke/kanalizasyon arıza operasyonları, periyodik altyapı bakımı, tarife denetim kaydı (audit log) ve rol bazlı yetkilendirme süreçlerini tek bir ilişkisel veritabanı yapısında yöneten **Microsoft SQL Server (T-SQL)** projesidir.
+> **Canlı Web Arayüzü (GitHub Pages — Kurulumsuz Önizleme):**
+> **[https://yusuffgorur.github.io/Su-ve-kanalizasyon-yonetimi/](https://yusuffgorur.github.io/Su-ve-kanalizasyon-yonetimi/)**
+>
+> *Tarayıcıdan tek tıkla açıp tüm 7 modülü (abone, fatura kesme, gecikme zamlı tahsilat, SLA arıza takibi, bakım planı, tarife audit log) interaktif olarak inceleyebilirsiniz. Yerel SQL Server (`SuKanalizasyonDB`) bağlantısı için aşağıda **Yerel Çalıştırma** bölümüne bakın.*
+
+Su tüketimi, bireysel/kurumsal abone yönetimi, atık su tarifeli faturalandırma, tahsilat takibi, şebeke/kanalizasyon arıza operasyonları, periyodik altyapı bakımı, tarife denetim kaydı (audit log), rol bazlı yetkilendirme ve **FastAPI + Web Yönetim Paneli** içeren **Microsoft SQL Server (T-SQL)** projesidir.
+
+---
 
 ## Temel Özellikler
 
@@ -9,7 +16,7 @@ Su tüketimi, bireysel/kurumsal abone yönetimi, atık su tarifeli faturalandır
 - **Tarife Audit Loglama:** `AboneTurleri` üzerinde yapılan her fiyat veya atık su oranı değişikliği `trg_AboneTurleri_TarifeLog` tarafından `TarifeGecmisi` tablosuna otomatik kaydedilir.
 - **Arıza & SLA Takibi:** Normalize edilmiş arıza türleri (`İçme Suyu`, `Kanalizasyon`, `Sayaç`, `Yağmur Suyu`), hedef çözüm süreleri (SLA), bölge bazlı otomatik ekip ataması ve malzeme/maliyet detaylı müdahale kayıtları (`ArizaMudahaleleri`).
 - **Periyodik Altyapı Bakımı:** İçme suyu, kanalizasyon, yağmur suyu hatları ve terfi merkezleri için planlanan bakım takvimi (`BakimPlanlari`).
-- **Fonksiyon, View, Prosedür, Trigger ve Rol Güvenliği:** Scalar & Table-Valued fonksiyonlar, raporlama görünümleri, transaction güvenli prosedürler, set-based trigger'lar ve en az yetki prensibine (`GRANT`/`DENY`) göre tanımlanmış 4 veritabanı rolü.
+- **Çift Modlu Web Yönetim Paneli (`docs/` + `web/`):** GitHub Pages üzerinden kurulumsuz interaktif demo olarak açılabilir; yerelde `baslat.bat` veya `python web/app.py` ile doğrudan SQL Server (`.\SQLEXPRESS`) veritabanına bağlanarak tüm View, Function, Stored Procedure ve Trigger'ları canlı çalıştırır.
 
 ---
 
@@ -46,7 +53,7 @@ erDiagram
 
 ## Proje Dosya Yapısı
 
-| Sıra | Dosya | Açıklama |
+| Sıra | Yol | Açıklama |
 | --- | --- | --- |
 | 1 | `sql/01_tablolar.sql` | Veritabanı, 11 ilişkisel tablo, `CHECK` kısıtlamaları ve 18 performans indeksi |
 | 2 | `sql/02_veriler.sql` | Kayseri'nin 6 ilçesini kapsayan 4 dönemlik gerçekçi veri seti (16 abone, 17 sayaç, 61 fatura, 44 tahsilat, 12 arıza, 8 bakım planı) |
@@ -56,21 +63,19 @@ erDiagram
 | 6 | `sql/06_triggers.sql` | Sayaç güncelleme, fatura kapatma, iptal koruma ve `TarifeGecmisi` audit trigger'ları |
 | 7 | `sql/07_yetkilendirme.sql` | 4 veritabanı rolü (`GRANT`/`DENY`) ve `BACKUP DATABASE` şablonu |
 | 8 | `sql/08_ornek_sorgular.sql` | View, Function, Window Function, Audit Log ve prosedür kullanım örnekleri |
+| 9 | `docs/` | 7 modüllü Türkçe web arayüzü (GitHub Pages canlı demo + yerel FastAPI frontend) |
+| 10 | `web/` | FastAPI + `pyodbc` SQL Server REST API (`app.py`, `db.py`, `requirements.txt`) |
+| 11 | `baslat.bat` | Windows'ta tek tıkla paket kurup web panelini açan başlatıcı |
 
 ---
 
 ## Kurulum ve Çalıştırma
 
-### Gereksinimler
-- Microsoft SQL Server 2016 SP1 veya üzeri (`CREATE OR ALTER` desteği için)
-- SQL Server Management Studio (SSMS), Azure Data Studio veya `sqlcmd`
+### 1. Hızlı Önizleme (Kurulumsuz — Tarayıcı)
+Doğrudan **[https://yusuffgorur.github.io/Su-ve-kanalizasyon-yonetimi/](https://yusuffgorur.github.io/Su-ve-kanalizasyon-yonetimi/)** bağlantısını açın.
 
-### SSMS / Azure Data Studio ile
-`sql/` klasöründeki dosyaları numarasına göre sırayla çalıştırın (`01_tablolar.sql` → `08_ornek_sorgular.sql`).
-
-### `sqlcmd` ile (Komut Satırı)
-
-*(Varsayılan örnek için `-S localhost`, SQL Server Express için `-S ".\SQLEXPRESS"` kullanın. `-f 65001` UTF-8 Türkçe karakterler, `-C` ise ODBC Driver 18 sertifika doğrulaması içindir.)*
+### 2. SQL Server Veritabanını Kurma
+Microsoft SQL Server 2016 SP1+ (SSMS, Azure Data Studio veya `sqlcmd`) ile `sql/` klasöründeki dosyaları sırayla çalıştırın:
 
 ```powershell
 sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/01_tablolar.sql
@@ -82,6 +87,20 @@ sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/06_triggers.sql
 sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/07_yetkilendirme.sql
 sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -i sql/08_ornek_sorgular.sql
 ```
+
+### 3. Web Panelini Yerel SQL Server'a Bağlı Çalıştırma
+Windows'ta **`baslat.bat`** dosyasına çift tıklayabilir veya terminalden şu komutları çalıştırabilirsiniz:
+
+```powershell
+python -m pip install -r web/requirements.txt
+python web/app.py
+```
+
+Ardından tarayıcıda:
+- **Yönetim Paneli (Canlı SQL Server):** `http://127.0.0.1:8000`
+- **Swagger API Dokümantasyonu:** `http://127.0.0.1:8000/docs`
+
+*(Farklı bir SQL Server örneği kullanıyorsanız ortam değişkeniyle belirtebilirsiniz: `$env:SQL_SERVER="localhost"`)*
 
 ---
 
